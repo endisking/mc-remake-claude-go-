@@ -172,8 +172,28 @@ export class TheEnd {
     const d = this.findDragon();
     if (d) return d;
     for (let cx = -1; cx <= 0; cx++) for (let cz = -1; cz <= 0; cz++) this.s.ensureStage(cx, cz, 3);
+    if (!this.s.mobs.monstersEnabled) {
+      // no-monsters build: there is no dragon to fight, so the End starts as a won fight
+      // (lit exit portal and one gateway, but no free dragon egg) and nobody is stranded there
+      this.openEndWithoutDragon();
+      return null;
+    }
     const m = this.s.mobs.spawn('ender_dragon', 0, 128, 0, 'command');
     return m instanceof EnderDragon ? m : null;
+  }
+
+  /** No-monsters build: light the exit portal and open a gateway, like a finished fight, without the egg. */
+  private openEndWithoutDragon(): void {
+    const s = this.s;
+    for (let cx = -1; cx <= 0; cx++) for (let cz = -1; cz <= 0; cz++) s.ensureStage(cx, cz, 3);
+    this.topCache = -1;
+    const top = this.fountainTop();
+    const w = s.world;
+    placeEndPodium({ getState: (a, b, c) => w.getState(a, b, c), setState: (a, b, c, st) => s.setBlock(a, b, c, st) }, 0, top - 3, 0, true);
+    this.spawnNewGateway();
+    this.previouslyKilledFlag = true;
+    this.dragonKilled = true;
+    this.fightKnown = true;
   }
 
   /** EndDragonFight.setDragonKilled: light the exit portal, the egg (first time), a new gateway. Runs in the End level. */

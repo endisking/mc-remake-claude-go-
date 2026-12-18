@@ -66,6 +66,14 @@ const SPAWN_CATEGORIES: MobCategory[] = ['monster', 'creature', 'ambient', 'wate
 /** NaturalSpawner.MAGIC_NUMBER: 17×17 chunks */
 const MAGIC_NUMBER = 289;
 
+/**
+ * "No monsters" build: monster-category mobs are never created — not by natural spawning,
+ * spawner blocks, structures, phantoms, conversions, /summon or old saves. Only mobs whose
+ * MobCategory is 'monster' are affected. A server can still opt back in with opts.monsters
+ * (the test setup does, so the monster AI tests keep running).
+ */
+export const MONSTER_SETTINGS = { enabledByDefault: false };
+
 export type SpawnReason = 'natural' | 'chunk_generation' | 'breeding' | 'command' | 'spawner' | 'conversion';
 
 export class MobManager {
@@ -94,6 +102,11 @@ export class MobManager {
   get naturalSpawning(): boolean {
     const o = this.s.opts;
     return this.spawningOverride ?? o.spawnMobs ?? !(o.devTerrain || o.scene);
+  }
+
+  /** Whether monster-category mobs may exist in this world. */
+  get monstersEnabled(): boolean {
+    return this.s.opts.monsters ?? MONSTER_SETTINGS.enabledByDefault;
   }
 
   get mobGriefing(): boolean {
@@ -216,6 +229,7 @@ export class MobManager {
     // the column index is rebuilt lazily; a spawn must invalidate it even if the entity count matches
     this.indexTick = -1;
     const m = new C(this.s.allocateEntityId(), this.s);
+    if (m.category === 'monster' && !this.monstersEnabled) return null;
     m.x = x;
     m.y = y;
     m.z = z;
@@ -277,6 +291,8 @@ export class MobManager {
       const C = MOB_TYPES[o.type];
       if (!C) continue;
       const m = new C(this.s.allocateEntityId(), this.s);
+      // monsters from saves made before this build are dropped
+      if (m.category === 'monster' && !this.monstersEnabled) continue;
       m.init();
       applyMobSave(m, o);
       if (m instanceof Skeleton) m.reassessWeaponGoal();
@@ -293,7 +309,7 @@ export class MobManager {
     for (const m of this.mobs()) this.checkDespawn(m);
     this.spawners.tick();
     if (!this.doMobSpawning || !this.naturalSpawning || s.players.length === 0) return;
-    this.phantoms.tick();
+    if (this.monstersEnabled) this.phantoms.tick();
     const spawnEnemies = s.difficulty !== Difficulty.Peaceful;
     const spawnPersistent = s.gameTime % 400 === 0;
     const sim = s.simulationDistanceFor();
@@ -331,6 +347,7 @@ export class MobManager {
     for (const [cx, cz] of ticking) {
       for (const cat of SPAWN_CATEGORIES) {
         const friendly = cat !== 'monster';
+        if (!friendly && !this.monstersEnabled) continue;
         const persistent = cat === 'creature';
         if (!friendly && !spawnEnemies) continue;
         if (persistent && !spawnPersistent) continue;

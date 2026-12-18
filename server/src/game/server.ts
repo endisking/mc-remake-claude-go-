@@ -92,6 +92,12 @@ export interface ServerOptions {
   randomSeed?: bigint;
   /** Natural/chunk-generation mob spawning (default: on, except on the flat dev terrain used by tests). */
   spawnMobs?: boolean;
+  /**
+   * Whether monster-category mobs (zombies, skeletons, creepers, spiders, endermen, slimes,
+   * phantoms, witches, illagers, the ender dragon…) may exist at all. Default: MONSTERS_DEFAULT
+   * (off in this build). Villagers, golems, animals and every other non-monster mob are unaffected.
+   */
+  monsters?: boolean;
   /** Persistent world storage; without it the world lives only in memory. Call load() before start(). */
   storage?: WorldStorage;
   /** World name written to the level data. */
